@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPSI Digital Scoring System - Real-Time Arena</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- QRCode.js untuk Generator Barcode / QR Sync -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Google Fonts: Inter & Oswald (untuk angka skor) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-score {
+            font-family: 'Oswald', sans-serif;
+        }
+        /* Sembunyikan scrollbar di navigasi horizontal HP/Tablet */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        /* Animasi Pulse untuk Status Koneksi */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        .animate-pulse-ring::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background-color: inherit;
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        /* Efek Tekan Tombol Juri (Optimal untuk Layar Sentuh) */
+        .btn-press {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Notifikasi Toast / Message Box (Pengganti alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- HALAMAN LOGIN (AWAL)                       -->
+    <!-- ========================================== -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950">
+        <div class="w-full max-w-md bg-slate-800/90 backdrop-blur-md border border-slate-700 rounded-2xl shadow-2xl p-6 sm:p-8">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-600 to-blue-600 text-white text-3xl font-bold shadow-lg mb-4">
+                    <i class="fas fa-yin-yang"></i>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">SILAT SCORING PRO</h1>
+                <p class="text-slate-400 text-sm mt-1">Sistem Penilaian Digital Real-Time (Tanding & TGR)</p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nama Petugas / Perangkat</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i class="fas fa-user"></i>
+                        </span>
+                        <input type="text" id="login-name" required placeholder="Contoh: Juri 1 / Layar Utama" value="Petugas Gelanggang A"
+                            class="w-full pl-10 pr-4 py-3 bg-slate-900/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Peran Akses (Role)</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i class="fas fa-id-badge"></i>
+                        </span>
+                        <select id="login-role" class="w-full pl-10 pr-4 py-3 bg-slate-900/80 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-blue-500 transition appearance-none">
+                            <option value="ADMIN">Admin / Operator (Akses Semua Slide)</option>
+                            <option value="OPERATOR">Operator Pertandingan (Jalankan Jadwal & Rekap)</option>
+                            <option value="JURI_1">Juri 1 (Input Pukulan & Tendangan)</option>
+                            <option value="JURI_2">Juri 2 (Input Pukulan & Tendangan)</option>
+                            <option value="JURI_3">Juri 3 (Input Pukulan & Tendangan)</option>
+                            <option value="DEWAN">Dewan Juri (Jatuhan, Pelanggaran & Waktu)</option>
+                            <option value="PROYEKTOR">Layar Proyektor (Display Penonton)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Kode Arena / Gelanggang (Sync Wi-Fi/Internet)</label>
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fas fa-wifi"></i>
+                            </span>
+                            <input type="text" id="login-room" required placeholder="GELANGGANG-A" value="ARENA-01"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-900/80 border border-slate-700 rounded-xl text-white uppercase font-mono tracking-wider focus:outline-none focus:border-blue-500 transition">
+                        </div>
+                        <button type="button" id="btn-gen-room" title="Buat Kode Arena Baru" class="px-4 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl text-slate-200 transition">
+                            <i class="fas fa-random"></i>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">*Gunakan Kode Arena yang sama di semua perangkat untuk terhubung.</p>
+                </div>
+
+                <!-- Pengaturan Koneksi Database Sinyal (Opsional untuk Mandiri) -->
+                <div class="pt-1">
+                    <button type="button" onclick="toggleDbConfigModal()" class="w-full py-2 px-3 bg-slate-900/90 hover:bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-300 flex items-center justify-between transition">
+                        <span class="flex items-center gap-2">
+                            <i class="fas fa-database text-emerald-400"></i>
+                            <span id="login-db-status-label">Konfigurasi Database Sinyal (Cloud)</span>
+                        </span>
+                        <span class="text-blue-400 font-semibold">Atur <i class="fas fa-chevron-right ml-1"></i></span>
+                    </button>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition transform active:scale-98 flex items-center justify-center gap-2 mt-4">
+                    <span>MASUK KE GELANGGANG</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL KONFIGURASI DATABASE REAL-TIME       -->
+    <!-- ========================================== -->
+    <div id="db-config-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fas fa-server text-emerald-400"></i> Pengaturan Database Sinyal Real-Time
+                </h3>
+                <button onclick="toggleDbConfigModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            
+            <p class="text-xs text-slate-300 leading-relaxed">
+                Agar perangkat HP Juri, Dewan, dan Proyektor dapat saling terhubung lewat <b>Sinyal Internet / Wi-Fi</b> dari mana saja, masukkan <b>Database URL</b> atau tempelkan konfigurasi JSON <b>Firebase Realtime Database</b> Anda.
+            </p>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">1. Firebase Realtime Database URL (<code class="text-emerald-400">databaseURL</code>):</label>
+                <input type="url" id="custom-db-url" placeholder="https://silat-scoring-default-rtdb.asia-southeast1.firebasedatabase.app"
+                    class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-amber-300 focus:outline-none focus:border-emerald-500">
+                <p class="text-[11px] text-slate-400 mt-1">Salin URL ini dari menu <b>Build &rarr; Realtime Database</b> di Firebase Console Anda.</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">2. Konfigurasi JSON Firebase Lengkap (Opsional jika belum terisi):</label>
+                <textarea id="custom-db-json" rows="5" placeholder='{"apiKey": "AIzaSy...", "authDomain": "nama-project.firebaseapp.com", "databaseURL": "https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app", "projectId": "nama-project", "appId": "1:123456:web:abcdef"}'
+                    class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-2 justify-end pt-2">
+                <button type="button" onclick="resetDbConfig()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">
+                    Gunakan Bawaan / Lokal
+                </button>
+                <button type="button" onclick="saveAndConnectDb()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg transition flex items-center gap-1.5">
+                    <i class="fas fa-plug"></i> Simpan & Hubungkan Sinyal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- DASHBOARD UTAMA (SETELAH LOGIN)            -->
+    <!-- ========================================== -->
+    <div id="dashboard-screen" class="hidden flex-col min-h-screen">
+        
+        <!-- Top Header & Navigasi 5 Slide -->
+        <header id="main-header" class="bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-md">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6">
+                <div class="flex items-center justify-between h-16">
+                    <!-- Brand & Status Koneksi -->
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-red-600 to-blue-600 flex items-center justify-center font-bold text-white shadow">
+                            <i class="fas fa-yin-yang"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm sm:text-base tracking-wide text-white" id="header-room-code">ARENA-01</span>
+                                <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                    <span class="relative w-2 h-2 rounded-full bg-emerald-400 animate-pulse-ring"></span>
+                                    <span id="connection-text">TERHUBUNG</span>
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400" id="header-user-info">Admin • Petugas</p>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Logout & Fullscreen -->
+                    <div class="flex items-center gap-2">
+                        <button id="btn-toggle-fullscreen" title="Layar Penuh" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                            <i class="fas fa-expand"></i>
+                        </button>
+                        <button id="btn-logout" class="px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                            <span class="hidden sm:inline">Keluar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Navigasi 5 Menu / Slide -->
+                <nav class="flex overflow-x-auto py-2 gap-1.5 sm:gap-2 no-scrollbar border-t border-slate-800/80">
+                    <button onclick="switchSlide(1)" id="nav-slide-1" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-blue-600 text-white shadow">
+                        <i class="fas fa-sitemap"></i>
+                        <span>1. Bagan & Jadwal</span>
+                    </button>
+                    <button onclick="switchSlide(2)" id="nav-slide-2" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white">
+                        <i class="fas fa-fist-raised"></i>
+                        <span>2. Input Juri (Pukul/Tendang)</span>
+                    </button>
+                    <button onclick="switchSlide(3)" id="nav-slide-3" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white">
+                        <i class="fas fa-gavel"></i>
+                        <span>3. Dewan Juri (Jatuhan/Hukum)</span>
+                    </button>
+                    <button onclick="switchSlide(4)" id="nav-slide-4" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white">
+                        <i class="fas fa-tv"></i>
+                        <span>4. Layar Proyektor</span>
+                    </button>
+                    <button onclick="switchSlide(5)" id="nav-slide-5" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white">
+                        <i class="fas fa-qrcode"></i>
+                        <span>5. Koneksi & QR Sync</span>
+                    </button>
+                    <button onclick="switchSlide(6)" id="nav-slide-6" class="slide-nav-btn flex-shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white">
+                        <i class="fas fa-clipboard-list"></i>
+                        <span>6. Operator & Rekap</span>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Konten Utama (5 Slide) -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-4 md:p-6">
+
+            <!-- ========================================== -->
+            <!-- SLIDE 1: BAGAN & JADWAL OTOMATIS           -->
+            <!-- ========================================== -->
+            <section id="slide-1" class="slide-content space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-800/60 p-4 sm:p-6 rounded-2xl border border-slate-700/80">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fas fa-sitemap text-blue-400"></i> Generator Bagan & Jadwal Pertandingan
+                        </h2>
+                        <p class="text-sm text-slate-400 mt-1">Masukkan daftar nama pesilat & kontingen untuk membuat bagan gugur dan jadwal otomatis.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <select id="bracket-category" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                            <option value="Tanding Kelas A Putra">Tanding Kelas A Putra</option>
+                            <option value="Tanding Kelas B Putri">Tanding Kelas B Putri</option>
+                            <option value="Tanding Kelas C Putra">Tanding Kelas C Putra</option>
+                            <option value="Tunggal Baku Putra">Seni Tunggal Baku Putra</option>
+                            <option value="Ganda Putra">Seni Ganda Putra</option>
+                            <option value="Regu Putri">Seni Regu Putri</option>
+                        </select>
+                        <button onclick="loadSamplePesilat()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-sm font-medium transition">
+                            <i class="fas fa-magic mr-1"></i> Isi Contoh Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Form Input Peserta -->
+                    <div class="bg-slate-800/60 p-5 rounded-2xl border border-slate-700/80 space-y-4">
+                        <h3 class="font-bold text-white border-b border-slate-700 pb-2">Tambah Peserta / Pesilat</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-xs text-slate-400">Nama Pesilat / Tim</label>
+                                <input type="text" id="input-pesilat-name" placeholder="Contoh: Ahmad Fauzi" class="w-full mt-1 px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="text-xs text-slate-400">Kontingen / Perguruan</label>
+                                <input type="text" id="input-pesilat-team" placeholder="Contoh: Tapak Suci / PSHT / Merpati Putih" class="w-full mt-1 px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white focus:border-blue-500 focus:outline-none">
+                            </div>
+                            <button onclick="addPesilat()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm transition">
+                                <i class="fas fa-plus mr-1"></i> Tambah ke Daftar
+                            </button>
+                        </div>
+
+                        <div class="pt-2">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold text-slate-400">Daftar Peserta (<span id="pesilat-count">0</span>)</span>
+                                <button onclick="clearPesilat()" class="text-xs text-red-400 hover:underline">Hapus Semua</button>
+                            </div>
+                            <div id="pesilat-list" class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                                <!-- List peserta dirender di sini -->
+                            </div>
+                        </div>
+
+                        <button onclick="generateBracketAndSchedule()" class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+                            <i class="fas fa-cogs"></i> Acak Bagan & Buat Jadwal
+                        </button>
+                    </div>
+
+                    <!-- Hasil Bagan & Jadwal -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <!-- Visualisasi Bagan -->
+                        <div class="bg-slate-800/60 p-5 rounded-2xl border border-slate-700/80">
+                            <h3 class="font-bold text-white mb-4 flex items-center justify-between">
+                                <span><i class="fas fa-project-diagram text-amber-400 mr-2"></i> Bagan Pertandingan (Bracket)</span>
+                                <span id="bracket-title-badge" class="text-xs bg-slate-700 px-2.5 py-1 rounded-lg text-slate-300">Belum Dibuat</span>
+                            </h3>
+                            <div id="bracket-container" class="overflow-x-auto pb-4">
+                                <div class="text-center py-10 text-slate-500 text-sm">
+                                    Tambahkan minimal 2 peserta lalu klik "Acak Bagan & Buat Jadwal".
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabel Jadwal Otomatis -->
+                        <div class="bg-slate-800/60 p-5 rounded-2xl border border-slate-700/80">
+                            <h3 class="font-bold text-white mb-4 flex items-center gap-2">
+                                <i class="fas fa-calendar-alt text-emerald-400"></i> Jadwal Partai Pertandingan
+                            </h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-700 text-xs text-slate-400 uppercase">
+                                            <th class="py-2.5 px-3">Partai</th>
+                                            <th class="py-2.5 px-3">Babak</th>
+                                            <th class="py-2.5 px-3 text-blue-400">Sudut Biru</th>
+                                            <th class="py-2.5 px-3 text-red-400">Sudut Merah</th>
+                                            <th class="py-2.5 px-3 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="schedule-table-body" class="divide-y divide-slate-800 text-sm">
+                                        <tr>
+                                            <td colspan="5" class="py-6 text-center text-slate-500">Belum ada jadwal pertandingan.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SLIDE 2: INPUT JURI (PUKULAN / TENDANGAN)  -->
+            <!-- ========================================== -->
+            <section id="slide-2" class="slide-content hidden space-y-4">
+                <!-- Header Info Partai & Switch Mode Tanding / TGR -->
+                <div class="bg-slate-800/80 p-4 rounded-2xl border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="px-3 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-bold text-sm" id="juri-identity-badge">
+                            JURI 1
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-400">Partai Aktif • <span id="juri-match-round" class="text-amber-400 font-bold">BABAK 1</span></div>
+                            <div class="font-bold text-white text-sm sm:text-base" id="juri-match-category">Tanding Kelas A Putra</div>
+                        </div>
+                    </div>
+
+                    <!-- Switch Mode Tanding vs TGR -->
+                    <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-700">
+                        <button onclick="setScoringMode('TANDING')" id="mode-btn-tanding" class="px-4 py-1.5 rounded-lg text-xs font-bold transition bg-blue-600 text-white">
+                            MODE TANDING
+                        </button>
+                        <button onclick="setScoringMode('TGR')" id="mode-btn-tgr" class="px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+                            MODE TGR (SENI)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KONTROL JURI MODE TANDING -->
+                <div id="juri-tanding-panel" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
+                    <!-- SUDUT BIRU -->
+                    <div class="bg-blue-950/40 border-2 border-blue-600/50 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between shadow-lg">
+                        <div class="flex justify-between items-start border-b border-blue-800/50 pb-2.5 mb-3">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">SUDUT BIRU</span>
+                                <h3 class="text-base sm:text-xl font-extrabold text-white leading-tight" id="juri-blue-name">Pesilat Biru</h3>
+                                <p class="text-[11px] text-blue-300" id="juri-blue-team">Kontingen Biru</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] text-blue-300 block">Input Anda</span>
+                                <span class="font-score text-2xl sm:text-3xl font-bold text-blue-400" id="juri-blue-local-score">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Log Input Terakhir Biru -->
+                        <div class="bg-slate-900/70 rounded-xl p-2 mb-3 min-h-[38px] flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="juri-blue-log">
+                            <span class="text-xs text-slate-500 italic">Belum ada nilai masuk...</span>
+                        </div>
+
+                        <!-- Tombol Pukulan & Tendangan Biru -->
+                        <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                            <button onclick="submitJuriScore('blue', 1, 'Pukulan')" class="btn-press h-24 sm:h-32 md:h-36 bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 rounded-2xl shadow-lg shadow-blue-900/50 flex flex-col items-center justify-center text-white border border-blue-400/30 transition">
+                                <i class="fas fa-hand-rock text-2xl sm:text-4xl mb-1.5"></i>
+                                <span class="font-extrabold text-sm sm:text-lg md:text-xl">PUKULAN</span>
+                                <span class="text-[10px] sm:text-xs font-semibold bg-blue-950/50 px-2 py-0.5 rounded-full mt-1">+1 POIN</span>
+                            </button>
+
+                            <button onclick="submitJuriScore('blue', 2, 'Tendangan')" class="btn-press h-24 sm:h-32 md:h-36 bg-gradient-to-b from-blue-600 to-indigo-800 hover:from-blue-500 hover:to-indigo-700 rounded-2xl shadow-lg shadow-blue-900/50 flex flex-col items-center justify-center text-white border border-blue-400/30 transition">
+                                <i class="fas fa-shoe-prints text-2xl sm:text-4xl mb-1.5 -rotate-45"></i>
+                                <span class="font-extrabold text-sm sm:text-lg md:text-xl">TENDANGAN</span>
+                                <span class="text-[10px] sm:text-xs font-semibold bg-blue-950/50 px-2 py-0.5 rounded-full mt-1">+2 POIN</span>
+                            </button>
+                        </div>
+
+                        <button onclick="undoLastJuriScore('blue')" class="btn-press mt-3 w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition">
+                            <i class="fas fa-undo"></i> Batalkan Input Terakhir Biru
+                        </button>
+                    </div>
+
+                    <!-- SUDUT MERAH -->
+                    <div class="bg-red-950/40 border-2 border-red-600/50 rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between shadow-lg">
+                        <div class="flex justify-between items-start border-b border-red-800/50 pb-2.5 mb-3">
+                            <div>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-red-400">SUDUT MERAH</span>
+                                <h3 class="text-base sm:text-xl font-extrabold text-white leading-tight" id="juri-red-name">Pesilat Merah</h3>
+                                <p class="text-[11px] text-red-300" id="juri-red-team">Kontingen Merah</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] text-red-300 block">Input Anda</span>
+                                <span class="font-score text-2xl sm:text-3xl font-bold text-red-400" id="juri-red-local-score">0</span>
+                            </div>
+                        </div>
+
+                        <!-- Log Input Terakhir Merah -->
+                        <div class="bg-slate-900/70 rounded-xl p-2 mb-3 min-h-[38px] flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="juri-red-log">
+                            <span class="text-xs text-slate-500 italic">Belum ada nilai masuk...</span>
+                        </div>
+
+                        <!-- Tombol Pukulan & Tendangan Merah -->
+                        <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                            <button onclick="submitJuriScore('red', 1, 'Pukulan')" class="btn-press h-24 sm:h-32 md:h-36 bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 rounded-2xl shadow-lg shadow-red-900/50 flex flex-col items-center justify-center text-white border border-red-400/30 transition">
+                                <i class="fas fa-hand-rock text-2xl sm:text-4xl mb-1.5"></i>
+                                <span class="font-extrabold text-sm sm:text-lg md:text-xl">PUKULAN</span>
+                                <span class="text-[10px] sm:text-xs font-semibold bg-red-950/50 px-2 py-0.5 rounded-full mt-1">+1 POIN</span>
+                            </button>
+
+                            <button onclick="submitJuriScore('red', 2, 'Tendangan')" class="btn-press h-24 sm:h-32 md:h-36 bg-gradient-to-b from-red-600 to-rose-800 hover:from-red-500 hover:to-rose-700 rounded-2xl shadow-lg shadow-red-900/50 flex flex-col items-center justify-center text-white border border-red-400/30 transition">
+                                <i class="fas fa-shoe-prints text-2xl sm:text-4xl mb-1.5 -rotate-45"></i>
+                                <span class="font-extrabold text-sm sm:text-lg md:text-xl">TENDANGAN</span>
+                                <span class="text-[10px] sm:text-xs font-semibold bg-red-950/50 px-2 py-0.5 rounded-full mt-1">+2 POIN</span>
+                            </button>
+                        </div>
+
+                        <button onclick="undoLastJuriScore('red')" class="btn-press mt-3 w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition">
+                            <i class="fas fa-undo"></i> Batalkan Input Terakhir Merah
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KONTROL JURI MODE TGR (TUNGGAL / GANDA / REGU) -->
+                <div id="juri-tgr-panel" class="hidden bg-slate-800/70 border border-slate-700 rounded-2xl p-5 sm:p-6 space-y-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-700 pb-4">
+                        <div>
+                            <span class="px-2.5 py-1 bg-amber-500/20 text-amber-400 rounded-lg text-xs font-bold">PENILAIAN KATEGORI SENI (TGR)</span>
+                            <h3 class="text-xl font-bold text-white mt-1" id="tgr-performer-name">Pesilat Tunggal Baku</h3>
+                            <p class="text-xs text-slate-400">Nilai Awal Kebenaran Gerak: 9.90 | Kemantapan: 0.01 - 0.10</p>
+                        </div>
+                        <div class="bg-slate-900 px-5 py-3 rounded-2xl border border-slate-700 text-right">
+                            <span class="text-xs text-slate-400 block">TOTAL NILAI ANDA</span>
+                            <span class="font-score text-4xl font-bold text-emerald-400" id="tgr-total-display">9.90</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Pengurangan Kebenaran Jurus -->
+                        <div class="bg-slate-900/80 p-5 rounded-2xl border border-slate-700 space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-white">1. Kebenaran Gerak / Jurus</span>
+                                <span class="font-mono text-lg font-bold text-blue-400" id="tgr-accuracy-val">9.90</span>
+                            </div>
+                            <p class="text-xs text-slate-400">Tekan tombol salah gerak (-0.01 setiap kesalahan jurus/senjata).</p>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="updateTgrAccuracy(-0.01)" class="btn-press py-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl shadow flex flex-col items-center">
+                                    <span class="text-lg">- 0.01</span>
+                                    <span class="text-xs font-normal">Salah Gerak</span>
+                                </button>
+                                <button onclick="updateTgrAccuracy(0.01)" class="btn-press py-4 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl shadow flex flex-col items-center">
+                                    <span class="text-lg">+ 0.01</span>
+                                    <span class="text-xs font-normal">Koreksi</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Penambahan Kemantapan / Stamina / Penghayatan -->
+                        <div class="bg-slate-900/80 p-5 rounded-2xl border border-slate-700 space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-white">2. Kemantapan & Penghayatan</span>
+                                <span class="font-mono text-lg font-bold text-amber-400" id="tgr-stamina-val">0.05</span>
+                            </div>
+                            <p class="text-xs text-slate-400">Pilih rentang nilai kemantapan dari 0.01 hingga 0.10.</p>
+                            <input type="range" id="tgr-stamina-slider" min="1" max="10" value="5" oninput="updateTgrStamina(this.value)" class="w-full accent-amber-500 h-2 bg-slate-700 rounded-lg cursor-pointer">
+                            <div class="flex justify-between text-xs text-slate-400 font-mono">
+                                <span>0.01</span>
+                                <span>0.05</span>
+                                <span>0.10</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SLIDE 3: DEWAN JURI (JATUHAN & PELANGGARAN)-->
+            <!-- ========================================== -->
+            <section id="slide-3" class="slide-content hidden space-y-6">
+                <!-- Kontrol Waktu & Babak oleh Dewan -->
+                <div class="bg-slate-800/80 p-4 sm:p-5 rounded-2xl border border-slate-700 flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-slate-950 px-5 py-2.5 rounded-xl border border-slate-700 text-center">
+                            <span class="text-[10px] text-slate-400 uppercase block">Waktu Pertandingan</span>
+                            <span class="font-score text-3xl sm:text-4xl font-bold text-amber-400" id="dewan-timer-display">02:00</span>
+                        </div>
+                        <div class="flex flex-col gap-1.5">
+                            <div class="flex gap-1.5">
+                                <button onclick="toggleTimer()" id="btn-timer-toggle" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition">
+                                    <i class="fas fa-play"></i> <span>MULAI</span>
+                                </button>
+                                <button onclick="resetTimer()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold rounded-xl text-xs transition">
+                                    <i class="fas fa-redo"></i>
+                                </button>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="setRound(1)" id="round-btn-1" class="round-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white">B1</button>
+                                <button onclick="setRound(2)" id="round-btn-2" class="round-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300">B2</button>
+                                <button onclick="setRound(3)" id="round-btn-3" class="round-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300">B3</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kontrol Reset & Penetapan Pemenang -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="declareWinner('blue')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition">
+                            <i class="fas fa-trophy mr-1"></i> Menang Biru
+                        </button>
+                        <button onclick="declareWinner('red')" class="px-3.5 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl transition">
+                            <i class="fas fa-trophy mr-1"></i> Menang Merah
+                        </button>
+                        <button onclick="resetMatchScores()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-amber-300 text-xs font-bold rounded-xl transition">
+                            <i class="fas fa-eraser mr-1"></i> Reset Skor
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Dewan: Jatuhan & Pelanggaran -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- DEWAN SUDUT BIRU -->
+                    <div class="bg-blue-950/30 border border-blue-600/40 rounded-2xl p-5 space-y-4">
+                        <div class="flex justify-between items-center border-b border-blue-800/50 pb-3">
+                            <div>
+                                <span class="text-xs font-bold text-blue-400">DEWAN • SUDUT BIRU</span>
+                                <h3 class="text-lg font-bold text-white" id="dewan-blue-name">Pesilat Biru</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400">Total Skor Biru</span>
+                                <div class="font-score text-3xl font-bold text-blue-400" id="dewan-blue-total">0</div>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Jatuhan (+3) -->
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase block mb-2">Nilai Jatuhan Sah</span>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="submitDewanScore('blue', 3, 'Jatuhan')" class="col-span-2 btn-press py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-xl shadow flex items-center justify-center gap-2">
+                                    <i class="fas fa-arrow-down"></i> JATUHAN (+3)
+                                </button>
+                                <button onclick="submitDewanScore('blue', -3, 'Batal Jatuhan')" class="btn-press py-3.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-xl text-xs">
+                                    -3 Batal
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Pelanggaran / Hukuman -->
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase block mb-2">Hukuman / Pelanggaran</span>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button onclick="submitDewanScore('blue', -1, 'Binaan / Teguran 1')" class="btn-press py-3 bg-amber-600/90 hover:bg-amber-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    TEGURAN 1 (-1)
+                                </button>
+                                <button onclick="submitDewanScore('blue', -2, 'Teguran 2')" class="btn-press py-3 bg-orange-600/90 hover:bg-orange-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    TEGURAN 2 (-2)
+                                </button>
+                                <button onclick="submitDewanScore('blue', -5, 'Peringatan 1')" class="btn-press py-3 bg-red-600/90 hover:bg-red-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    PERINGATAN 1 (-5)
+                                </button>
+                                <button onclick="submitDewanScore('blue', -10, 'Peringatan 2')" class="btn-press py-3 bg-rose-700 hover:bg-rose-600 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    PERINGATAN 2 (-10)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DEWAN SUDUT MERAH -->
+                    <div class="bg-red-950/30 border border-red-600/40 rounded-2xl p-5 space-y-4">
+                        <div class="flex justify-between items-center border-b border-red-800/50 pb-3">
+                            <div>
+                                <span class="text-xs font-bold text-red-400">DEWAN • SUDUT MERAH</span>
+                                <h3 class="text-lg font-bold text-white" id="dewan-red-name">Pesilat Merah</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-slate-400">Total Skor Merah</span>
+                                <div class="font-score text-3xl font-bold text-red-400" id="dewan-red-total">0</div>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Jatuhan (+3) -->
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase block mb-2">Nilai Jatuhan Sah</span>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="submitDewanScore('red', 3, 'Jatuhan')" class="col-span-2 btn-press py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-xl shadow flex items-center justify-center gap-2">
+                                    <i class="fas fa-arrow-down"></i> JATUHAN (+3)
+                                </button>
+                                <button onclick="submitDewanScore('red', -3, 'Batal Jatuhan')" class="btn-press py-3.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold rounded-xl text-xs">
+                                    -3 Batal
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Pelanggaran / Hukuman -->
+                        <div>
+                            <span class="text-xs font-semibold text-slate-400 uppercase block mb-2">Hukuman / Pelanggaran</span>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button onclick="submitDewanScore('red', -1, 'Binaan / Teguran 1')" class="btn-press py-3 bg-amber-600/90 hover:bg-amber-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    TEGURAN 1 (-1)
+                                </button>
+                                <button onclick="submitDewanScore('red', -2, 'Teguran 2')" class="btn-press py-3 bg-orange-600/90 hover:bg-orange-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    TEGURAN 2 (-2)
+                                </button>
+                                <button onclick="submitDewanScore('red', -5, 'Peringatan 1')" class="btn-press py-3 bg-red-600/90 hover:bg-red-500 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    PERINGATAN 1 (-5)
+                                </button>
+                                <button onclick="submitDewanScore('red', -10, 'Peringatan 2')" class="btn-press py-3 bg-rose-700 hover:bg-rose-600 text-white font-bold rounded-xl text-xs sm:text-sm">
+                                    PERINGATAN 2 (-10)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Riwayat Keputusan Dewan -->
+                <div class="bg-slate-800/60 p-4 rounded-2xl border border-slate-700">
+                    <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Log Aktivitas Pertandingan Real-Time</h4>
+                    <div id="match-activity-log" class="max-h-36 overflow-y-auto space-y-1.5 text-xs font-mono text-slate-300">
+                        <div class="text-slate-500">Menunggu aktivitas penilaian...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SLIDE 4: LAYAR PROYEKTOR (SCOREBOARD)      -->
+            <!-- ========================================== -->
+            <section id="slide-4" class="slide-content hidden">
+                <div class="bg-slate-950 border-2 border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+                    <!-- Top Banner Proyektor -->
+                    <div class="bg-gradient-to-r from-blue-900 via-slate-900 to-red-900 px-6 py-4 flex flex-col sm:flex-row items-center justify-between border-b border-slate-700 gap-2">
+                        <div class="flex items-center gap-3">
+                            <span class="px-3 py-1 bg-white/10 rounded-lg text-xs font-bold tracking-widest text-white" id="proj-arena-code">ARENA-01</span>
+                            <span class="text-sm sm:text-lg font-extrabold text-amber-400 uppercase" id="proj-category">TANDING KELAS A PUTRA</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold text-slate-300" id="proj-partai-info">PARTAI 1 • PENYISIHAN</div>
+                    </div>
+
+                    <!-- Banner Pemenang (Muncul jika ada pemenang) -->
+                    <div id="proj-winner-banner" class="hidden py-3 px-6 text-center font-extrabold text-lg sm:text-2xl tracking-wider uppercase animate-pulse">
+                        PEMENANG: SUDUT BIRU
+                    </div>
+
+                    <!-- TAMPILAN PROYEKTOR MODE TANDING -->
+                    <div id="proj-tanding-view" class="grid grid-cols-1 md:grid-cols-11 items-stretch">
+                        <!-- SUDUT BIRU -->
+                        <div class="md:col-span-4 bg-gradient-to-b from-blue-900/60 to-blue-950/90 p-5 sm:p-6 md:p-8 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-800">
+                            <div>
+                                <div class="inline-block px-3 py-1 rounded-md bg-blue-600 text-white text-xs font-bold tracking-widest mb-2">SUDUT BIRU</div>
+                                <h2 class="text-xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight" id="proj-blue-name">PESILAT BIRU</h2>
+                                <p class="text-xs sm:text-sm md:text-base text-blue-300 font-medium mt-1" id="proj-blue-team">KONTINGEN BIRU</p>
+                            </div>
+
+                            <div class="my-4 sm:my-6 md:my-10 text-center">
+                                <div class="font-score text-7xl sm:text-8xl md:text-9xl font-bold text-white drop-shadow-[0_4px_20px_rgba(37,99,235,0.6)]" id="proj-blue-score">0</div>
+                            </div>
+
+                            <div class="my-6 sm:my-10 text-center">
+                                <div class="font-score text-8xl sm:text-9xl font-bold text-white drop-shadow-[0_4px_20px_rgba(37,99,235,0.6)]" id="proj-blue-score">0</div>
+                            </div>
+
+                            <!-- Rincian Jatuhan & Hukuman Biru -->
+                            <div class="grid grid-cols-2 gap-2 pt-4 border-t border-blue-800/50 text-center">
+                                <div class="bg-blue-950/80 p-2 rounded-xl">
+                                    <span class="text-[10px] text-blue-300 uppercase block">Jatuhan</span>
+                                    <span class="font-score text-xl font-bold text-emerald-400" id="proj-blue-jatuhan">0</span>
+                                </div>
+                                <div class="bg-blue-950/80 p-2 rounded-xl">
+                                    <span class="text-[10px] text-blue-300 uppercase block">Hukuman</span>
+                                    <span class="font-score text-xl font-bold text-amber-400" id="proj-blue-hukuman">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TENGAH: WAKTU, BABAK & INDIKATOR JURI -->
+                        <div class="md:col-span-3 bg-slate-900 p-6 flex flex-col items-center justify-between border-b md:border-b-0 md:border-r border-slate-800">
+                            <!-- Babak -->
+                            <div class="w-full text-center">
+                                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">BABAK</span>
+                                <div class="grid grid-cols-3 gap-2 mt-2">
+                                    <div id="proj-round-1" class="py-2 rounded-xl font-score text-2xl font-bold bg-amber-500 text-slate-950 shadow-lg">I</div>
+                                    <div id="proj-round-2" class="py-2 rounded-xl font-score text-2xl font-bold bg-slate-800 text-slate-500">II</div>
+                                    <div id="proj-round-3" class="py-2 rounded-xl font-score text-2xl font-bold bg-slate-800 text-slate-500">III</div>
+                                </div>
+                            </div>
+
+                            <!-- Timer Besar -->
+                            <div class="my-6 text-center bg-slate-950 w-full py-5 rounded-2xl border border-slate-800 shadow-inner">
+                                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-widest block mb-1">WAKTU</span>
+                                <div class="font-score text-5xl sm:text-6xl font-bold text-amber-400 tracking-wider" id="proj-timer">02:00</div>
+                            </div>
+
+                            <!-- Indikator Lampu Juri 1, 2, 3 -->
+                            <div class="w-full space-y-2">
+                                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block text-center">INDIKATOR JURI LIVE</span>
+                                <div class="grid grid-cols-3 gap-2 text-center">
+                                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                                        <span class="text-[10px] text-slate-400 block">JURI 1</span>
+                                        <div class="flex justify-center gap-1.5 mt-1">
+                                            <span id="lamp-j1-blue" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                            <span id="lamp-j1-red" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                        </div>
+                                    </div>
+                                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                                        <span class="text-[10px] text-slate-400 block">JURI 2</span>
+                                        <div class="flex justify-center gap-1.5 mt-1">
+                                            <span id="lamp-j2-blue" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                            <span id="lamp-j2-red" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                        </div>
+                                    </div>
+                                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                                        <span class="text-[10px] text-slate-400 block">JURI 3</span>
+                                        <div class="flex justify-center gap-1.5 mt-1">
+                                            <span id="lamp-j3-blue" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                            <span id="lamp-j3-red" class="w-3.5 h-3.5 rounded-full bg-slate-800 transition-all"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SUDUT MERAH -->
+                        <div class="md:col-span-4 bg-gradient-to-b from-red-900/60 to-red-950/90 p-5 sm:p-6 md:p-8 flex flex-col justify-between">
+                            <div class="md:text-right">
+                                <div class="inline-block px-3 py-1 rounded-md bg-red-600 text-white text-xs font-bold tracking-widest mb-2">SUDUT MERAH</div>
+                                <h2 class="text-xl sm:text-3xl md:text-4xl font-extrabold text-white leading-tight" id="proj-red-name">PESILAT MERAH</h2>
+                                <p class="text-xs sm:text-sm md:text-base text-red-300 font-medium mt-1" id="proj-red-team">KONTINGEN MERAH</p>
+                            </div>
+
+                            <div class="my-4 sm:my-6 md:my-10 text-center">
+                                <div class="font-score text-7xl sm:text-8xl md:text-9xl font-bold text-white drop-shadow-[0_4px_20px_rgba(220,38,38,0.6)]" id="proj-red-score">0</div>
+                            </div>
+
+                            <div class="my-6 sm:my-10 text-center">
+                                <div class="font-score text-8xl sm:text-9xl font-bold text-white drop-shadow-[0_4px_20px_rgba(220,38,38,0.6)]" id="proj-red-score">0</div>
+                            </div>
+
+                            <!-- Rincian Jatuhan & Hukuman Merah -->
+                            <div class="grid grid-cols-2 gap-2 pt-4 border-t border-red-800/50 text-center">
+                                <div class="bg-red-950/80 p-2 rounded-xl">
+                                    <span class="text-[10px] text-red-300 uppercase block">Jatuhan</span>
+                                    <span class="font-score text-xl font-bold text-emerald-400" id="proj-red-jatuhan">0</span>
+                                </div>
+                                <div class="bg-red-950/80 p-2 rounded-xl">
+                                    <span class="text-[10px] text-red-300 uppercase block">Hukuman</span>
+                                    <span class="font-score text-xl font-bold text-amber-400" id="proj-red-hukuman">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAMPILAN PROYEKTOR MODE TGR (SENI) -->
+                    <div id="proj-tgr-view" class="hidden p-8 sm:p-12 text-center space-y-8 bg-gradient-to-b from-slate-900 to-slate-950">
+                        <div>
+                            <span class="px-4 py-1.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold tracking-widest">KATEGORI SENI (TGR)</span>
+                            <h2 class="text-3xl sm:text-5xl font-extrabold text-white mt-3" id="proj-tgr-name">PESILAT TUNGGAL BAKU</h2>
+                            <p class="text-slate-400 mt-1" id="proj-tgr-team">KONTINGEN</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+                            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                                <span class="text-xs text-slate-400 block">JURI 1</span>
+                                <span class="font-score text-4xl font-bold text-white" id="proj-tgr-j1">9.95</span>
+                            </div>
+                            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                                <span class="text-xs text-slate-400 block">JURI 2</span>
+                                <span class="font-score text-4xl font-bold text-white" id="proj-tgr-j2">9.95</span>
+                            </div>
+                            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                                <span class="text-xs text-slate-400 block">JURI 3</span>
+                                <span class="font-score text-4xl font-bold text-white" id="proj-tgr-j3">9.95</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-950/40 border-2 border-emerald-500/50 max-w-md mx-auto p-6 rounded-3xl">
+                            <span class="text-xs font-bold text-emerald-400 uppercase tracking-widest block">NILAI AKHIR RATA-RATA</span>
+                            <div class="font-score text-7xl sm:text-8xl font-bold text-white mt-1" id="proj-tgr-final">9.95</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- SLIDE 6: PANEL OPERATOR & REKAP HASIL      -->
+            <!-- ========================================== -->
+            <section id="slide-6" class="slide-content hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-800/60 p-4 sm:p-6 rounded-2xl border border-slate-700/80">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fas fa-clipboard-list text-purple-400"></i> Panel Operator & Rekap Pertandingan
+                        </h2>
+                        <p class="text-sm text-slate-400 mt-1">Terima bagan/jadwal Tanding & Seni, jalankan partai ke gelanggang, dan kelola rekap hasil pertandingan.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="saveCurrentMatchToRecap()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow transition flex items-center gap-2">
+                            <i class="fas fa-save"></i> Simpan Hasil Partai Aktif
+                        </button>
+                        <button onclick="exportRecapCSV()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow transition flex items-center gap-2">
+                            <i class="fas fa-file-csv"></i> Ekspor Rekap (CSV)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Statistik Operator -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-slate-800/70 border border-slate-700 p-4 rounded-2xl">
+                        <span class="text-xs text-slate-400 block">Total Jadwal</span>
+                        <span class="font-score text-3xl font-bold text-white" id="op-stat-total">0</span>
+                    </div>
+                    <div class="bg-slate-800/70 border border-slate-700 p-4 rounded-2xl">
+                        <span class="text-xs text-slate-400 block">Partai Selesai</span>
+                        <span class="font-score text-3xl font-bold text-emerald-400" id="op-stat-done">0</span>
+                    </div>
+                    <div class="bg-slate-800/70 border border-slate-700 p-4 rounded-2xl">
+                        <span class="text-xs text-slate-400 block">Menunggu Antrean</span>
+                        <span class="font-score text-3xl font-bold text-amber-400" id="op-stat-pending">0</span>
+                    </div>
+                    <div class="bg-slate-800/70 border border-slate-700 p-4 rounded-2xl">
+                        <span class="text-xs text-slate-400 block">Partai Aktif</span>
+                        <span class="font-score text-3xl font-bold text-blue-400" id="op-stat-active">#1</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Antrean Jadwal Diterima dari Slide 1 -->
+                    <div class="bg-slate-800/60 p-5 rounded-2xl border border-slate-700/80 space-y-4">
+                        <h3 class="font-bold text-white flex items-center justify-between border-b border-slate-700 pb-2">
+                            <span><i class="fas fa-list-ol text-amber-400 mr-2"></i> Antrean Jadwal (Tanding & Seni)</span>
+                            <span class="text-xs bg-slate-700 px-2 py-0.5 rounded-lg text-slate-300" id="op-active-mode-badge">TANDING</span>
+                        </h3>
+                        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="border-b border-slate-700 text-xs text-slate-400 uppercase">
+                                        <th class="py-2 px-2">Partai</th>
+                                        <th class="py-2 px-2">Kategori</th>
+                                        <th class="py-2 px-2">Peserta</th>
+                                        <th class="py-2 px-2 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="op-schedule-body" class="divide-y divide-slate-800">
+                                    <tr>
+                                        <td colspan="4" class="py-6 text-center text-slate-500">Belum ada jadwal diterima. Buat jadwal di Slide 1.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tabel Rekap Hasil Pertandingan -->
+                    <div class="bg-slate-800/60 p-5 rounded-2xl border border-slate-700/80 space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+                            <h3 class="font-bold text-white">
+                                <i class="fas fa-trophy text-emerald-400 mr-2"></i> Rekap Hasil Pertandingan
+                            </h3>
+                            <button onclick="clearRecap()" class="text-xs text-red-400 hover:underline">Kosongkan Rekap</button>
+                        </div>
+                        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="border-b border-slate-700 text-xs text-slate-400 uppercase">
+                                        <th class="py-2 px-2">Partai</th>
+                                        <th class="py-2 px-2">Kategori</th>
+                                        <th class="py-2 px-2">Skor / Nilai</th>
+                                        <th class="py-2 px-2">Pemenang</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="op-recap-body" class="divide-y divide-slate-800">
+                                    <tr>
+                                        <td colspan="4" class="py-6 text-center text-slate-500">Belum ada hasil pertandingan yang direkap.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SCRIPT LOGIKA APLIKASI & REAL-TIME SYNC    -->
+    <!-- ========================================== -->
+    <script type="module">
+        // Import Firebase Realtime Database & Firestore untuk Sinkronisasi Real-Time antar perangkat via Internet/Wi-Fi
+        import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Konfigurasi State Utama Pertandingan
+        let appState = {
+            roomCode: 'ARENA-01',
+            mode: 'TANDING', // 'TANDING' atau 'TGR'
+            category: 'Tanding Kelas A Putra',
+            partaiNumber: 1,
+            babakLabel: 'PENYISIHAN',
+            round: 1,
+            timerSeconds: 120,
+            timerRunning: false,
+            winner: null, // 'blue' | 'red' | null
+            blue: {
+                name: 'PESILAT BIRU',
+                team: 'KONTINGEN BIRU',
+                score: 0,
+                jatuhan: 0,
+                hukuman: 0
+            },
+            red: {
+                name: 'PESILAT MERAH',
+                team: 'KONTINGEN MERAH',
+                score: 0,
+                jatuhan: 0,
+                hukuman: 0
+            },
+            juriStatus: {
+                JURI_1: { lastSide: null, ts: 0, tgrScore: 9.95 },
+                JURI_2: { lastSide: null, ts: 0, tgrScore: 9.95 },
+                JURI_3: { lastSide: null, ts: 0, tgrScore: 9.95 }
+            },
+            pesilatList: [],
+            schedule: [],
+            recap: [],
+            logs: []
+        };
+
+        // State Lokal Perangkat
+        let currentUser = {
+            name: 'Petugas',
+            role: 'ADMIN',
+            deviceId: 'DEV-' + Math.random().toString(36).substring(2, 7).toUpperCase()
+        };
+        let localJuriHistory = { blue: [], red: [] };
+        let localTgr = { accuracy: 9.90, stamina: 0.05 };
+        let timerInterval = null;
+
+        // Setup Sinkronisasi (Firebase Realtime Database + Firestore + BroadcastChannel)
+        let rtdb = null;
+        let db = null;
+        let auth = null;
+        let activeDbRef = null;
+        let firestoreUnsubscribe = null;
+        let activeFirebaseConfig = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'silat-scoring-pro';
+        const localChannel = new BroadcastChannel('silat_scoring_sync');
+
+        // Buka / Tutup Modal Konfigurasi Database
+        window.toggleDbConfigModal = function() {
+            const modal = document.getElementById('db-config-modal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden') && activeFirebaseConfig) {
+                document.getElementById('custom-db-url').value = activeFirebaseConfig.databaseURL || '';
+                document.getElementById('custom-db-json').value = JSON.stringify(activeFirebaseConfig, null, 2);
+            }
+        };
+
+        // Simpan Konfigurasi Database Kustom & Hubungkan
+        window.saveAndConnectDb = async function() {
+            const rawUrl = document.getElementById('custom-db-url').value.trim();
+            const rawJson = document.getElementById('custom-db-json').value.trim();
+
+            if (!rawJson && !rawUrl) {
+                showToast('Masukkan databaseURL atau konfigurasi JSON terlebih dahulu!', 'warning');
+                return;
+            }
+            try {
+                let parsedConfig = activeFirebaseConfig ? { ...activeFirebaseConfig } : {};
+
+                if (rawJson) {
+                    // Bersihkan format jika user menyalin beserta "const firebaseConfig ="
+                    const cleaned = rawJson.replace(/^[^{]*/, '').replace(/[^}]*$/, '');
+                    parsedConfig = { ...parsedConfig, ...JSON.parse(cleaned) };
+                }
+
+                if (rawUrl) {
+                    parsedConfig.databaseURL = rawUrl;
+                    // Ekstrak projectId otomatis dari URL jika belum ada
+                    if (!parsedConfig.projectId) {
+                        const match = rawUrl.match(/https:\/\/([a-z0-9-]+?)(?:-default-rtdb)?\./i);
+                        if (match) parsedConfig.projectId = match[1];
+                    }
+                }
+
+                if (!parsedConfig.apiKey && !parsedConfig.databaseURL) {
+                    throw new Error('Wajib menyertakan apiKey atau databaseURL yang valid');
+                }
+
+                activeFirebaseConfig = parsedConfig;
+                await initCloudSync(parsedConfig);
+                toggleDbConfigModal();
+                if (appState.roomCode) {
+                    generateQRCode(appState.roomCode);
+                    subscribeToArena(appState.roomCode);
+                }
+                showToast('Firebase Realtime Database berhasil diaktifkan!', 'success');
+            } catch (e) {
+                showToast('Format tidak valid: ' + e.message, 'danger');
+            }
+        };
+
+        window.resetDbConfig = async function() {
+            activeFirebaseConfig = null;
+            document.getElementById('custom-db-url').value = '';
+            document.getElementById('custom-db-json').value = '';
+            await initCloudSync(null);
+            toggleDbConfigModal();
+            showToast('Kembali ke mode database bawaan.', 'info');
+        };
+
+        // Inisialisasi Firebase Realtime Database & Firestore
+        async function initCloudSync(customConfig = null) {
+            try {
+                // Bersihkan listener & instance lama jika ada pergantian database
+                if (activeDbRef) {
+                    off(activeDbRef);
+                    activeDbRef = null;
+                }
+                if (firestoreUnsubscribe) {
+                    firestoreUnsubscribe();
+                    firestoreUnsubscribe = null;
+                }
+                const existingApps = getApps();
+                for (const oldApp of existingApps) {
+                    await deleteApp(oldApp);
+                }
+                rtdb = null;
+                db = null;
+                auth = null;
+
+                let configToUse = customConfig;
+                if (!configToUse && typeof __firebase_config !== 'undefined') {
+                    configToUse = JSON.parse(__firebase_config);
+                }
+
+                if (configToUse && (configToUse.apiKey || configToUse.databaseURL)) {
+                    // Pastikan apiKey minimal terisi jika user hanya memasukkan databaseURL
+                    if (!configToUse.apiKey) {
+                        configToUse.apiKey = "AIzaSyDummyKeyForPublicRTDBMode";
+                    }
+                    activeFirebaseConfig = configToUse;
+                    const app = initializeApp(configToUse);
+                    auth = getAuth(app);
+
+                    // Otomatis bentuk databaseURL jika belum tertulis di config JSON
+                    if (!configToUse.databaseURL && configToUse.projectId) {
+                        configToUse.databaseURL = `https://${configToUse.projectId}-default-rtdb.firebaseio.com`;
+                    }
+
+                    // Aktifkan Realtime Database (RTDB) & Firestore
+                    try {
+                        rtdb = getDatabase(app, configToUse.databaseURL);
+                    } catch (rtdbErr) {
+                        console.warn('RTDB init fallback:', rtdbErr);
+                    }
+                    if (configToUse.projectId) {
+                        db = getFirestore(app);
+                    }
+
+                    try {
+                        if (!customConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (authErr) {
+                        console.warn('Anon auth dilewati, menggunakan akses publik RTDB:', authErr);
+                    }
+
+                    const engineLabel = rtdb ? `RTDB Aktif (${configToUse.databaseURL})` : `Cloud Sync (${configToUse.projectId})`;
+                    document.getElementById('sync-engine-type').textContent = engineLabel;
+                    document.getElementById('login-db-status-label').textContent = 'RTDB Terhubung';
+                    document.getElementById('connection-text').textContent = 'REALTIME ONLINE';
+                } else {
+                    document.getElementById('sync-engine-type').textContent = 'Mode Lokal Wi-Fi / Multi-Tab';
+                    document.getElementById('login-db-status-label').textContent = 'Mode Lokal (Klik untuk atur Firebase)';
+                    document.getElementById('connection-text').textContent = 'LOKAL SYNC';
+                }
+            } catch (err) {
+                console.warn('Menggunakan mode sinkronisasi lokal:', err);
+                document.getElementById('sync-engine-type').textContent = 'Mode Lokal (Cloud Gagal)';
+                showToast('Gagal koneksi Firebase, beralih ke mode Lokal.', 'warning');
+            }
+        }
+
+        // Berlangganan perubahan data Arena secara Real-Time (Prioritas Firebase Realtime Database)
+        function subscribeToArena(roomCode) {
+            if (activeDbRef) {
+                off(activeDbRef);
+                activeDbRef = null;
+            }
+            if (firestoreUnsubscribe) {
+                firestoreUnsubscribe();
+                firestoreUnsubscribe = null;
+            }
+
+            if (rtdb) {
+                // Gunakan jalur Firebase Realtime Database
+                activeDbRef = ref(rtdb, `artifacts/${appId}/public/data/arenas/${roomCode}`);
+                onValue(activeDbRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const remoteData = snapshot.val();
+                        // Pastikan array tetap terdefinisi (RTDB menghapus array kosong)
+                        appState = {
+                            ...appState,
+                            ...remoteData,
+                            pesilatList: remoteData.pesilatList || [],
+                            schedule: remoteData.schedule || [],
+                            recap: remoteData.recap || [],
+                            logs: remoteData.logs || []
+                        };
+                        renderAllUI();
+                    } else {
+                        broadcastState();
+                    }
+                }, (error) => {
+                    console.warn("RTDB read error, fallback ke Firestore:", error);
+                    subscribeFirestoreFallback(roomCode);
+                });
+            } else {
+                subscribeFirestoreFallback(roomCode);
+            }
+        }
+
+        function subscribeFirestoreFallback(roomCode) {
+            if (db && auth?.currentUser) {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'arenas', roomCode);
+                firestoreUnsubscribe = onSnapshot(docRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        const remoteData = snapshot.data();
+                        appState = { ...appState, ...remoteData };
+                        renderAllUI();
+                    } else {
+                        broadcastState();
+                    }
+                }, (error) => {
+                    console.error("Sync error:", error);
+                });
+            }
+        }
+
+        // Kirim perubahan state ke semua perangkat yang terhubung
+        async function broadcastState() {
+            const startTime = performance.now();
+            renderAllUI();
+            // Kirim via BroadcastChannel (antar tab/jendela di perangkat sama)
+            localChannel.postMessage({ roomCode: appState.roomCode, state: appState });
+
+            // 1. Kirim via Firebase Realtime Database (Latensi Super Cepat)
+            if (rtdb) {
+                try {
+                    const arenaRef = ref(rtdb, `artifacts/${appId}/public/data/arenas/${appState.roomCode}`);
+                    await set(arenaRef, appState);
+                    const latency = Math.round(performance.now() - startTime);
+                    const latEl = document.getElementById('sync-latency');
+                    if (latEl) latEl.textContent = `${latency} ms (RTDB Live)`;
+                    return;
+                } catch (e) {
+                    console.warn("RTDB write fallback ke Firestore:", e);
+                }
+            }
+
+            // 2. Fallback via Firestore jika RTDB belum diaktifkan di console Firebase
+            if (db && auth?.currentUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'arenas', appState.roomCode);
+                    await setDoc(docRef, appState);
+                    const latency = Math.round(performance.now() - startTime);
+                    const latEl = document.getElementById('sync-latency');
+                    if (latEl) latEl.textContent = `${latency} ms (Cloud Sync)`;
+                } catch (e) {
+                    console.error("Gagal menyimpan ke cloud:", e);
+                }
+            }
+        }
+
+        localChannel.onmessage = (event) => {
+            if (event.data && event.data.roomCode === appState.roomCode) {
+                appState = event.data.state;
+                renderAllUI();
+            }
+        };
+
+        // ==========================================
+        // FUNGSI NOTIFIKASI TOAST
+        // ==========================================
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 border-blue-500 text-white',
+                success: 'bg-emerald-900/95 border-emerald-500 text-emerald-100',
+                warning: 'bg-amber-900/95 border-amber-500 text-amber-100',
+                danger: 'bg-red-900/95 border-red-500 text-red-100'
+            };
+            toast.className = `px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs sm:text-sm font-medium transition-all transform translate-x-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+
+        // ==========================================
+        // LOGIN & NAVIGASI SLIDE
+        // ==========================================
+        document.getElementById('btn-gen-room').addEventListener('click', () => {
+            const randomCode = 'ARENA-' + Math.floor(10 + Math.random() * 90);
+            document.getElementById('login-room').value = randomCode;
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('login-name').value.trim() || 'Petugas';
+            const role = document.getElementById('login-role').value;
+            const room = document.getElementById('login-room').value.trim().toUpperCase() || 'ARENA-01';
+
+            currentUser = { ...currentUser, name, role };
+            appState.roomCode = room;
+
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            document.getElementById('dashboard-screen').classList.add('flex');
+
+            // Update info header
+            document.getElementById('header-room-code').textContent = room;
+            document.getElementById('header-user-info').textContent = `${role.replace('_', ' ')} • ${name}`;
+            document.getElementById('juri-identity-badge').textContent = role.startsWith('JURI') ? role.replace('_', ' ') : 'JURI 1 (SIMULASI)';
+            document.getElementById('sync-current-role').textContent = role;
+            document.getElementById('sync-device-id').textContent = currentUser.deviceId;
+
+            generateQRCode(room);
+            subscribeToArena(room);
+
+            // Arahkan otomatis ke slide sesuai peran login
+            if (role.startsWith('JURI')) switchSlide(2);
+            else if (role === 'DEWAN') switchSlide(3);
+            else if (role === 'PROYEKTOR') switchSlide(4);
+            else if (role === 'OPERATOR') switchSlide(6);
+            else switchSlide(1);
+
+            showToast(`Terhubung ke <b>${room}</b> sebagai <b>${role}</b>`, 'success');
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            if (firestoreUnsubscribe) firestoreUnsubscribe();
+            clearInterval(timerInterval);
+            document.getElementById('dashboard-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('flex');
+            document.getElementById('login-screen').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-toggle-fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        window.switchSlide = function(slideNumber) {
+            // Sembunyikan semua slide
+            document.querySelectorAll('.slide-content').forEach(el => el.classList.add('hidden'));
+            // Reset style tombol navigasi
+            document.querySelectorAll('.slide-nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white', 'shadow');
+                btn.classList.add('bg-slate-800', 'text-slate-400');
+            });
+
+            // Tampilkan slide terpilih
+            document.getElementById(`slide-${slideNumber}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-slide-${slideNumber}`);
+            activeBtn.classList.remove('bg-slate-800', 'text-slate-400');
+            activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow');
+
+            if (slideNumber === 5) {
+                generateQRCode(appState.roomCode);
+            }
+        };
+
+        // ==========================================
+        // SLIDE 6: FUNGSI OPERATOR & REKAP
+        // ==========================================
+        window.saveCurrentMatchToRecap = function() {
+            const isTgr = appState.mode === 'TGR' || /tunggal|ganda|regu|seni/i.test(appState.category);
+            let scoreText = '';
+            let winnerText = '';
+
+            if (isTgr) {
+                const s1 = appState.juriStatus.JURI_1?.tgrScore || 9.95;
+                const s2 = appState.juriStatus.JURI_2?.tgrScore || 9.95;
+                const s3 = appState.juriStatus.JURI_3?.tgrScore || 9.95;
+                const avg = ((s1 + s2 + s3) / 3).toFixed(2);
+                scoreText = `Nilai Akhir: ${avg}`;
+                winnerText = `${appState.blue.name} (Seni)`;
+            } else {
+                scoreText = `${appState.blue.score} - ${appState.red.score}`;
+                if (appState.winner === 'blue') winnerText = `BIRU: ${appState.blue.name}`;
+                else if (appState.winner === 'red') winnerText = `MERAH: ${appState.red.name}`;
+                else if (appState.blue.score > appState.red.score) winnerText = `BIRU: ${appState.blue.name}`;
+                else if (appState.red.score > appState.blue.score) winnerText = `MERAH: ${appState.red.name}`;
+                else winnerText = 'SERI / MENUNGGU';
+            }
+
+            if (!appState.recap) appState.recap = [];
+            appState.recap.unshift({
+                id: Date.now(),
+                partai: appState.partaiNumber,
+                babak: appState.babakLabel,
+                category: appState.category,
+                blue: appState.blue.name,
+                red: appState.red.name,
+                score: scoreText,
+                winner: winnerText,
+                time: getTimeNow()
+            });
+
+            appState.logs.unshift(`[${getTimeNow()}] OPERATOR -> Menyimpan Rekap Partai #${appState.partaiNumber} (${winnerText})`);
+            broadcastState();
+            showToast(`Hasil Partai #${appState.partaiNumber} berhasil disimpan ke Rekap!`, 'success');
+        };
+
+        window.clearRecap = function() {
+            appState.recap = [];
+            broadcastState();
+            showToast('Rekap hasil pertandingan dikosongkan.', 'info');
+        };
+
+        window.exportRecapCSV = function() {
+            if (!appState.recap || appState.recap.length === 0) {
+                showToast('Belum ada data rekap untuk diekspor!', 'warning');
+                return;
+            }
+            const header = ['Partai', 'Babak', 'Kategori', 'Sudut Biru', 'Sudut Merah', 'Skor/Nilai', 'Pemenang', 'Waktu Simpan'];
+            const rows = appState.recap.map(r => [
+                r.partai,
+                `"${r.babak}"`,
+                `"${r.category}"`,
+                `"${r.blue}"`,
+                `"${r.red}"`,
+                `"${r.score}"`,
+                `"${r.winner}"`,
+                r.time
+            ]);
+            const csvContent = [header.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `Rekap_Silat_${appState.roomCode}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('File CSV rekap berhasil diunduh!', 'success');
+        };
+
+        // ==========================================
+        // RENDER SEMUA KOMPONEN UI DARI APPSTATE
+        // ==========================================
+        function renderAllUI() {
+            // 1. Render Slide 1 (Daftar Peserta, Bagan & Jadwal)
+            document.getElementById('pesilat-count').textContent = appState.pesilatList.length;
+            const listEl = document.getElementById('pesilat-list');
+            if (appState.pesilatList.length === 0) {
+                listEl.innerHTML = '<div class="text-xs text-slate-500 italic py-2">Belum ada peserta ditambahkan.</div>';
+            } else {
+                listEl.innerHTML = appState.pesilatList.map((p, idx) => `
+                    <div class="flex items-center justify-between bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700/70 text-xs">
+                        <div>
+                            <span class="font-bold text-white">${idx + 1}. ${p.name}</span>
+                            <span class="text-slate-400 block text-[10px]">${p.team}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Render Bagan Visual & Tabel Jadwal
+            const bracketEl = document.getElementById('bracket-container');
+            const scheduleBody = document.getElementById('schedule-table-body');
+            if (appState.schedule.length > 0) {
+                document.getElementById('bracket-title-badge').textContent = appState.category;
+                bracketEl.innerHTML = `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${appState.schedule.map(m => `
+                            <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 relative">
+                                <div class="text-[10px] font-bold text-amber-400 mb-1.5">PARTAI ${m.partai} • ${m.babak}</div>
+                                <div class="flex items-center justify-between bg-blue-950/60 border-l-4 border-blue-500 px-2.5 py-1.5 rounded-r-lg mb-1">
+                                    <span class="text-xs font-bold text-white">${m.blue.name}</span>
+                                    <span class="text-[10px] text-blue-300">${m.blue.team}</span>
+                                </div>
+                                <div class="flex items-center justify-between bg-red-950/60 border-l-4 border-red-500 px-2.5 py-1.5 rounded-r-lg">
+                                    <span class="text-xs font-bold text-white">${m.red.name}</span>
+                                    <span class="text-[10px] text-red-300">${m.red.team}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+
+                scheduleBody.innerHTML = appState.schedule.map((m, idx) => `
+                    <tr class="hover:bg-slate-800/50 transition">
+                        <td class="py-3 px-3 font-bold text-amber-400">#${m.partai}</td>
+                        <td class="py-3 px-3 text-xs text-slate-300">${m.babak}</td>
+                        <td class="py-3 px-3 font-semibold text-blue-300">${m.blue.name} <span class="block text-[10px] text-slate-400">${m.blue.team}</span></td>
+                        <td class="py-3 px-3 font-semibold text-red-300">${m.red.name} <span class="block text-[10px] text-slate-400">${m.red.team}</span></td>
+                        <td class="py-3 px-3 text-right">
+                            <button onclick="loadMatchToArena(${idx})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg shadow transition">
+                                <i class="fas fa-play mr-1"></i> Mainkan
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // 2. Render Slide 2 (Juri)
+            document.getElementById('juri-match-round').textContent = `BABAK ${appState.round}`;
+            document.getElementById('juri-match-category').textContent = appState.category;
+            document.getElementById('juri-blue-name').textContent = appState.blue.name;
+            document.getElementById('juri-blue-team').textContent = appState.blue.team;
+            document.getElementById('juri-red-name').textContent = appState.red.name;
+            document.getElementById('juri-red-team').textContent = appState.red.team;
+
+            const localBlueSum = localJuriHistory.blue.reduce((acc, item) => acc + item.points, 0);
+            const localRedSum = localJuriHistory.red.reduce((acc, item) => acc + item.points, 0);
+            document.getElementById('juri-blue-local-score').textContent = localBlueSum;
+            document.getElementById('juri-red-local-score').textContent = localRedSum;
+
+            document.getElementById('juri-blue-log').innerHTML = localJuriHistory.blue.length
+                ? localJuriHistory.blue.slice(-8).map(i => `<span class="px-2 py-0.5 bg-blue-600 text-white rounded text-xs font-bold">+${i.points}</span>`).join('')
+                : '<span class="text-xs text-slate-500 italic">Belum ada nilai masuk...</span>';
+
+            document.getElementById('juri-red-log').innerHTML = localJuriHistory.red.length
+                ? localJuriHistory.red.slice(-8).map(i => `<span class="px-2 py-0.5 bg-red-600 text-white rounded text-xs font-bold">+${i.points}</span>`).join('')
+                : '<span class="text-xs text-slate-500 italic">Belum ada nilai masuk...</span>';
+
+            // Switch tampilan mode Tanding vs TGR
+            if (appState.mode === 'TANDING') {
+                document.getElementById('juri-tanding-panel').classList.remove('hidden');
+                document.getElementById('juri-tgr-panel').classList.add('hidden');
+                document.getElementById('proj-tanding-view').classList.remove('hidden');
+                document.getElementById('proj-tgr-view').classList.add('hidden');
+                document.getElementById('mode-btn-tanding').className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition bg-blue-600 text-white';
+                document.getElementById('mode-btn-tgr').className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+            } else {
+                document.getElementById('juri-tanding-panel').classList.add('hidden');
+                document.getElementById('juri-tgr-panel').classList.remove('hidden');
+                document.getElementById('proj-tanding-view').classList.add('hidden');
+                document.getElementById('proj-tgr-view').classList.remove('hidden');
+                document.getElementById('mode-btn-tgr').className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600 text-white';
+                document.getElementById('mode-btn-tanding').className = 'px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+            }
+
+            // Update TGR UI
+            document.getElementById('tgr-performer-name').textContent = appState.blue.name;
+            document.getElementById('tgr-accuracy-val').textContent = localTgr.accuracy.toFixed(2);
+            document.getElementById('tgr-stamina-val').textContent = localTgr.stamina.toFixed(2);
+            document.getElementById('tgr-total-display').textContent = (localTgr.accuracy + localTgr.stamina).toFixed(2);
+
+            // 3. Render Slide 3 (Dewan Juri)
+            const formattedTime = formatSeconds(appState.timerSeconds);
+            document.getElementById('dewan-timer-display').textContent = formattedTime;
+            const timerBtn = document.getElementById('btn-timer-toggle');
+            if (appState.timerRunning) {
+                timerBtn.className = 'px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition';
+                timerBtn.innerHTML = '<i class="fas fa-pause"></i> <span>JEDA</span>';
+            } else {
+                timerBtn.className = 'px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition';
+                timerBtn.innerHTML = '<i class="fas fa-play"></i> <span>MULAI</span>';
+            }
+
+            [1, 2, 3].forEach(r => {
+                const btn = document.getElementById(`round-btn-${r}`);
+                btn.className = r === appState.round
+                    ? 'round-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white'
+                    : 'round-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300';
+            });
+
+            document.getElementById('dewan-blue-name').textContent = appState.blue.name;
+            document.getElementById('dewan-blue-total').textContent = appState.blue.score;
+            document.getElementById('dewan-red-name').textContent = appState.red.name;
+            document.getElementById('dewan-red-total').textContent = appState.red.score;
+
+            document.getElementById('match-activity-log').innerHTML = appState.logs.length
+                ? appState.logs.slice(0, 20).map(l => `<div class="border-b border-slate-800/80 pb-1">${l}</div>`).join('')
+                : '<div class="text-slate-500">Menunggu aktivitas penilaian...</div>';
+
+            // 4. Render Slide 4 (Layar Proyektor)
+            document.getElementById('proj-arena-code').textContent = appState.roomCode;
+            document.getElementById('proj-category').textContent = appState.category;
+            document.getElementById('proj-partai-info').textContent = `PARTAI ${appState.partaiNumber} • ${appState.babakLabel}`;
+            document.getElementById('proj-timer').textContent = formattedTime;
+
+            document.getElementById('proj-blue-name').textContent = appState.blue.name;
+            document.getElementById('proj-blue-team').textContent = appState.blue.team;
+            document.getElementById('proj-blue-score').textContent = appState.blue.score;
+            document.getElementById('proj-blue-jatuhan').textContent = appState.blue.jatuhan;
+            document.getElementById('proj-blue-hukuman').textContent = appState.blue.hukuman;
+
+            document.getElementById('proj-red-name').textContent = appState.red.name;
+            document.getElementById('proj-red-team').textContent = appState.red.team;
+            document.getElementById('proj-red-score').textContent = appState.red.score;
+            document.getElementById('proj-red-jatuhan').textContent = appState.red.jatuhan;
+            document.getElementById('proj-red-hukuman').textContent = appState.red.hukuman;
+
+            // Babak di Proyektor
+            [1, 2, 3].forEach(r => {
+                const el = document.getElementById(`proj-round-${r}`);
+                el.className = r === appState.round
+                    ? 'py-2 rounded-xl font-score text-2xl font-bold bg-amber-500 text-slate-950 shadow-lg'
+                    : 'py-2 rounded-xl font-score text-2xl font-bold bg-slate-800 text-slate-500';
+            });
+
+            // Banner Pemenang Proyektor
+            const winBanner = document.getElementById('proj-winner-banner');
+            if (appState.winner) {
+                winBanner.classList.remove('hidden', 'bg-blue-600', 'bg-red-600');
+                if (appState.winner === 'blue') {
+                    winBanner.classList.add('bg-blue-600', 'text-white');
+                    winBanner.textContent = `🏆 PEMENANG: SUDUT BIRU (${appState.blue.name}) 🏆`;
+                } else {
+                    winBanner.classList.add('bg-red-600', 'text-white');
+                    winBanner.textContent = `🏆 PEMENANG: SUDUT MERAH (${appState.red.name}) 🏆`;
+                }
+            } else {
+                winBanner.classList.add('hidden');
+            }
+
+            // Lampu Indikator Juri Live (Menyala 1.5 detik setelah juri menekan tombol)
+            const now = Date.now();
+            ['JURI_1', 'JURI_2', 'JURI_3'].forEach((jKey, idx) => {
+                const jNum = idx + 1;
+                const status = appState.juriStatus[jKey] || {};
+                const isRecent = (now - (status.ts || 0)) < 1500;
+                const blueLamp = document.getElementById(`lamp-j${jNum}-blue`);
+                const redLamp = document.getElementById(`lamp-j${jNum}-red`);
+
+                blueLamp.className = (isRecent && status.lastSide === 'blue')
+                    ? 'w-3.5 h-3.5 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6] scale-125 transition-all'
+                    : 'w-3.5 h-3.5 rounded-full bg-slate-800 transition-all';
+
+                redLamp.className = (isRecent && status.lastSide === 'red')
+                    ? 'w-3.5 h-3.5 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444] scale-125 transition-all'
+                    : 'w-3.5 h-3.5 rounded-full bg-slate-800 transition-all';
+            });
+
+            // Proyektor Mode TGR
+            const s1 = appState.juriStatus.JURI_1.tgrScore || 9.95;
+            const s2 = appState.juriStatus.JURI_2.tgrScore || 9.95;
+            const s3 = appState.juriStatus.JURI_3.tgrScore || 9.95;
+            document.getElementById('proj-tgr-name').textContent = appState.blue.name;
+            document.getElementById('proj-tgr-team').textContent = appState.blue.team;
+            document.getElementById('proj-tgr-j1').textContent = s1.toFixed(2);
+            document.getElementById('proj-tgr-j2').textContent = s2.toFixed(2);
+            document.getElementById('proj-tgr-j3').textContent = s3.toFixed(2);
+            document.getElementById('proj-tgr-final').textContent = ((s1 + s2 + s3) / 3).toFixed(2);
+
+            // 6. Render Slide 6 (Operator & Rekap)
+            const totalJadwal = appState.schedule.length;
+            const totalSelesai = (appState.recap || []).length;
+            document.getElementById('op-stat-total').textContent = totalJadwal;
+            document.getElementById('op-stat-done').textContent = totalSelesai;
+            document.getElementById('op-stat-pending').textContent = Math.max(0, totalJadwal - totalSelesai);
+            document.getElementById('op-stat-active').textContent = `#${appState.partaiNumber}`;
+            document.getElementById('op-active-mode-badge').textContent = appState.mode;
+
+            const opScheduleBody = document.getElementById('op-schedule-body');
+            if (totalJadwal > 0) {
+                opScheduleBody.innerHTML = appState.schedule.map((m, idx) => {
+                    const isDone = (appState.recap || []).some(r => r.partai === m.partai && r.category === m.category);
+                    return `
+                        <tr class="hover:bg-slate-800/50 transition ${isDone ? 'opacity-60' : ''}">
+                            <td class="py-2.5 px-2 font-bold text-amber-400">#${m.partai}</td>
+                            <td class="py-2.5 px-2 text-xs text-slate-300">${m.category}<span class="block text-[10px] text-slate-500">${m.babak}</span></td>
+                            <td class="py-2.5 px-2 text-xs">
+                                <span class="text-blue-300 font-semibold">${m.blue.name}</span> vs <span class="text-red-300 font-semibold">${m.red.name}</span>
+                            </td>
+                            <td class="py-2.5 px-2 text-right">
+                                <button onclick="loadMatchToArena(${idx})" class="px-2.5 py-1 ${isDone ? 'bg-slate-700 text-slate-300' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} text-xs font-bold rounded-lg transition">
+                                    <i class="fas fa-play mr-1"></i> ${isDone ? 'Ulangi' : 'Jalankan'}
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                opScheduleBody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Belum ada jadwal diterima. Buat jadwal di Slide 1.</td></tr>';
+            }
+
+            const opRecapBody = document.getElementById('op-recap-body');
+            if ((appState.recap || []).length > 0) {
+                opRecapBody.innerHTML = appState.recap.map(r => `
+                    <tr class="hover:bg-slate-800/50 transition">
+                        <td class="py-2.5 px-2 font-bold text-amber-400">#${r.partai}</td>
+                        <td class="py-2.5 px-2 text-xs text-slate-300">${r.category}<span class="block text-[10px] text-slate-500">${r.babak} • ${r.time}</span></td>
+                        <td class="py-2.5 px-2 font-mono font-bold text-white">${r.score}</td>
+                        <td class="py-2.5 px-2 text-xs font-bold text-emerald-400">${r.winner}</td>
+                    </tr>
+                `).join('');
+            } else {
+                opRecapBody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Belum ada hasil pertandingan yang direkap.</td></tr>';
+            }
+        }
+
+        function formatSeconds(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function getTimeNow() {
+            const d = new Date();
+            return d.toTimeString().split(' ')[0];
+        }
+
+        // Cek parameter URL jika pengguna membuka lewat hasil Scan QR Code
+        window.addEventListener('DOMContentLoaded', async () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const dbParam = urlParams.get('db');
+            let parsedUrlDb = {
+                projectId: 'analytics-c4f26',
+                databaseURL: 'https://analytics-c4f26-default-rtdb.firebaseio.com'
+            };
+
+            if (dbParam) {
+                try {
+                    parsedUrlDb = JSON.parse(atob(dbParam));
+                } catch (e) {
+                    console.warn('Parameter DB pada URL tidak valid');
+                }
+            }
+
+            await initCloudSync(parsedUrlDb);
+
+            const arenaParam = urlParams.get('arena');
+            if (arenaParam) {
+                document.getElementById('login-room').value = arenaParam.toUpperCase();
+                showToast(`Kode Arena <b>${arenaParam.toUpperCase()}</b> & Sinyal Database terdeteksi!`, 'info');
+            }
+            renderAllUI();
+        });
+    </script>
+</body>
+</html>
